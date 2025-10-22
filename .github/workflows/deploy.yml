@@ -1,0 +1,48 @@
+name: CI-CD to EC2
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-test-scan-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t taskproject-app:${{ github.sha }} .
+
+      - name: Run container for smoke test
+        run: |
+          docker run -d --name tp_test -p 8081:8080 taskproject-app:${{ github.sha }}
+          sleep 3
+          curl -f http://localhost:8081/ || (docker logs tp_test && exit 1)
+          docker stop tp_test && docker rm tp_test
+
+      - name: Install Trivy
+        run: |
+          sudo apt-get update && sudo apt-get install -y wget
+          wget https://github.com/aquasecurity/trivy/releases/latest/download/trivy_0.46.1_Linux-64bit.deb -O trivy.deb
+          sudo dpkg -i trivy.deb || true
+          sudo apt-get -f install -y
+
+      - name: Scan image with Trivy
+        run: |
+          trivy image --severity HIGH,CRITICAL taskproject-app:${{ github.sha }} || true
+        continue-on-error: true
+
+      - name: Deploy to EC2
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          echo "$SSH_PRIVATE_KEY" > key.pem
+          chmod 600 key.pem
+          mkdir -p ~/.ssh
+          ssh-keyscan $EC2_HOST >> ~/.ssh/known_hosts
+          rsync -avz -e "ssh -i key.pem" --delete ./ ${EC2_USER}@${EC2_HOST}:/home/${EC2_USER}/Task-project
+          ssh -i key.pem ${EC2_USER}@${EC2_HOST} "cd /home/${EC2_USER}/Task-project && docker compose up -d --build"
+

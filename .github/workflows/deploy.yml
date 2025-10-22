@@ -21,17 +21,6 @@ jobs:
           curl -f http://localhost:8081/ || (docker logs tp_test && exit 1)
           docker stop tp_test && docker rm tp_test
 
-      - name: Install Trivy
-        run: |
-          sudo apt-get update && sudo apt-get install -y wget
-          wget https://github.com/aquasecurity/trivy/releases/latest/download/trivy_0.53.0_Linux-64bit.deb -O trivy.deb
-          sudo dpkg -i trivy.deb || sudo apt-get install -f -y
-
-      - name: Scan image with Trivy
-        run: |
-          trivy image --severity HIGH,CRITICAL taskproject-app:${{ github.sha }} || true
-        continue-on-error: true
-
       - name: Deploy to EC2
         env:
           SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_KEY }}

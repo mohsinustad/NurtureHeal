@@ -1,0 +1,42 @@
+version: "3.8"
+services:
+  web:
+    build: .
+    container_name: taskproject_app
+    restart: always
+    ports:
+      - "8080:8080"
+    networks:
+      - tp-net
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: taskproject_prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    networks:
+      - tp-net
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: taskproject_grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+    volumes:
+      - grafana-storage:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - tp-net
+
+volumes:
+  grafana-storage:
+
+networks:
+  tp-net:
+

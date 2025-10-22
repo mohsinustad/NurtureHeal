@@ -24,9 +24,8 @@ jobs:
       - name: Install Trivy
         run: |
           sudo apt-get update && sudo apt-get install -y wget
-          wget https://github.com/aquasecurity/trivy/releases/latest/download/trivy_0.46.1_Linux-64bit.deb -O trivy.deb
-          sudo dpkg -i trivy.deb || true
-          sudo apt-get -f install -y
+          wget https://github.com/aquasecurity/trivy/releases/latest/download/trivy_0.53.0_Linux-64bit.deb -O trivy.deb
+          sudo dpkg -i trivy.deb || sudo apt-get install -f -y
 
       - name: Scan image with Trivy
         run: |
